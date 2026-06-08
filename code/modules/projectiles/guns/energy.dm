@@ -77,6 +77,7 @@
 			if(!R.cell?.use(100))
 				return
 		cell.give(100)
+		clear_spent_chamber()
 		if(!chambered) //if empty chamber we try to charge a new shot
 			recharge_newshot(TRUE)
 		update_icon()
@@ -87,12 +88,25 @@
 		update_icon()
 
 /obj/item/gun/energy/can_shoot()
+	clear_spent_chamber()
 	var/obj/item/ammo_casing/energy/shot = ammo_type[select]
 	return !QDELETED(cell) ? (cell.charge >= shot.e_cost) : FALSE
+
+/obj/item/gun/energy/proc/clear_spent_chamber()
+	if(!chambered || chambered.BB)
+		return FALSE
+	var/obj/item/ammo_casing/energy/shot = chambered
+	if(!QDELETED(cell))
+		var/charge_to_use = min(cell.charge, shot.e_cost)
+		if(charge_to_use > 0)
+			cell.use(charge_to_use)
+	chambered = null
+	return TRUE
 
 /obj/item/gun/energy/recharge_newshot(no_cyborg_drain)
 	if (!ammo_type || !cell)
 		return
+	clear_spent_chamber()
 	if(use_cyborg_cell && !no_cyborg_drain)
 		if(iscyborg(loc))
 			var/mob/living/silicon/robot/R = loc
@@ -115,11 +129,15 @@
 	recharge_newshot() //try to charge a new shot
 
 /obj/item/gun/energy/process_fire(atom/target, mob/living/user, message = TRUE, params = null, zone_override = "", bonus_spread = 0)
+	if(chambered && !chambered.BB)
+		process_chamber()
 	if(!chambered && can_shoot())
 		process_chamber()	// If the gun was drained and then recharged, load a new shot.
 	return ..()
 
 /obj/item/gun/energy/process_burst(mob/living/user, atom/target, message = TRUE, params = null, zone_override="", sprd = 0, randomized_gun_spread = 0, randomized_bonus_spread = 0, rand_spr = 0, iteration = 0)
+	if(chambered && !chambered.BB)
+		process_chamber()
 	if(!chambered && can_shoot())
 		process_chamber()	// Ditto.
 	return ..()
